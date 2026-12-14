@@ -23,6 +23,7 @@ import llm_modeler_job as joblib
 import llm_modeler_providers as providers
 import llm_modeler_redact as redact
 import llm_modeler_secrets as secrets
+import llm_modeler_unreal as unreal
 
 STEP_TIMEOUT = 15 * 60
 API_TIMEOUT = 120
@@ -74,7 +75,7 @@ def modeling_turn(manifest: dict, *, step: int, feedback: list[str], secrets_val
 
 class Jobs:
     def __init__(self, job, *, completer=None, runner=None, sleep=time.sleep, clock=time.monotonic,
-                 secret_values=None):
+                 secret_values=None, level_exporter=None):
         self.job = job
         self.completer = completer
         self.runner = runner
@@ -87,6 +88,7 @@ class Jobs:
         self.manifest: dict = {}
         self.settings: dict = {}
         self.blender_path = ""
+        self.level_exporter = level_exporter
 
     def dispatch(self, kind: str) -> dict:
         if kind == "status":
@@ -177,7 +179,8 @@ class Jobs:
         brief = str(mapped.get("prompt") or "")
         style = str(mapped.get("style") or mapped.get("style_notes") or "")
         references = joblib.gather_references(mapped)
-        if not brief.strip() and not references:
+        level_target = str(mapped.get("level_instance") or "").strip()
+        if not brief.strip() and not references and not level_target:
             raise RuntimeError("Write a brief or connect a reference before running LLM Modeler.")
         self.blender_path = blender.detect(self.settings["blender_path"]) or ""
         if self.runner is None and provider not in ("external", "custom") and mode == "headless" and not self.blender_path:
@@ -193,6 +196,8 @@ class Jobs:
         out_dir = Path(str(mapped.get("out_dir") or Path.cwd() / "llm-modeler-out"))
         out_dir.mkdir(parents=True, exist_ok=True)
         self.out_dir = out_dir
+        if level_target:
+            brief, references = self.pull_level_instance(level_target, out_dir, brief, references, mapped)
         job_id = mapped.get("job_id") if isinstance(mapped.get("job_id"), str) and mapped.get("job_id") else ""
         job_id = job_id or uuid.uuid4().hex[:8]
         if provider == "external":
@@ -219,6 +224,23 @@ class Jobs:
             produced = self.wait_for_result()
             return self.finish_external(produced)
         return self.run_model_loop()
+
+    def pull_level_instance(self, target: str, out_dir: Path, brief: str, references: list, mapped: dict):
+        """Export a Level Instance (or the editor selection) from the open level as the blockout reference."""
+        url = str(mapped.get("editor_mcp_url") or unreal.DEFAULT_URL).strip() or unreal.DEFAULT_URL
+        label = "the editor selection" if target.lower() in ("selected", "selection") else f"Level Instance '{target}'"
+        self.tick(f"Exporting {label} from the Unreal Editor.", 0.04)
+        dest = out_dir / "level_instance" / f"{joblib.safe_name(target, 'selection')}_blockout.glb"
+        exporter = self.level_exporter or unreal.export_level_instance
+        try:
+            info = exporter(target, str(dest), url=url)
+        except unreal.EditorError as error:
+            raise RuntimeError(str(error)) from None
+        note = unreal.blockout_note(info)
+        self.tick(note, 0.06)
+        references = list(references) + [("level_instance", str(info.get("path") or dest))]
+        brief = (brief.rstrip() + "\n\n" + note).strip()
+        return brief, references
 
     def run_model_loop(self) -> dict:
         feedback: list[str] = []

@@ -42,6 +42,7 @@ SETTING_KEYS = {
     "poly_budget", "units", "target_size", "size", "pivot", "name", "export_format", "max_iterations",
     "blender_mode", "blender_path", "mcp_host", "mcp_port", "prompt", "style", "style_notes", "out_dir",
     "inputs", "params", "reference_bundle", "canvas_id", "node_id", "execution_id",
+    "level_instance", "editor_mcp_url",
 }
 # Text blobs whose lines are paths, URLs, or notes.
 TEXT_LIST_KEYS = {"files", "file", "extra", "extra_files", "urls", "url", "paths", "references"}

@@ -40,18 +40,46 @@
   "maxImageSlots": 4,
   "params": [
     {
+      "type": "text",
+      "key": "level_instance",
+      "label": "Level Instance",
+      "default": "",
+      "placeholder": "Actor label, World asset path, or 'selected'. Exported from the open level on Run."
+    },
+    {
       "type": "select",
       "key": "provider",
       "label": "Provider",
       "default": "claude-cli",
       "options": [
-        { "value": "claude-cli", "label": "Claude Code CLI" },
-        { "value": "anthropic", "label": "Anthropic API" },
-        { "value": "codex-cli", "label": "OpenAI Codex CLI" },
-        { "value": "openai", "label": "OpenAI API" },
-        { "value": "hermes", "label": "Hermes Agent CLI" },
-        { "value": "external", "label": "External agent / Grok Bot" },
-        { "value": "custom", "label": "Custom command" }
+        {
+          "value": "claude-cli",
+          "label": "Claude Code CLI"
+        },
+        {
+          "value": "anthropic",
+          "label": "Anthropic API"
+        },
+        {
+          "value": "codex-cli",
+          "label": "OpenAI Codex CLI"
+        },
+        {
+          "value": "openai",
+          "label": "OpenAI API"
+        },
+        {
+          "value": "hermes",
+          "label": "Hermes Agent CLI"
+        },
+        {
+          "value": "external",
+          "label": "External agent / Grok Bot"
+        },
+        {
+          "value": "custom",
+          "label": "Custom command"
+        }
       ]
     },
     {
@@ -84,9 +112,18 @@
       "label": "Units",
       "default": "centimeters",
       "options": [
-        { "value": "meters", "label": "Meters" },
-        { "value": "centimeters", "label": "Centimeters (Unreal)" },
-        { "value": "millimeters", "label": "Millimeters" }
+        {
+          "value": "meters",
+          "label": "Meters"
+        },
+        {
+          "value": "centimeters",
+          "label": "Centimeters (Unreal)"
+        },
+        {
+          "value": "millimeters",
+          "label": "Millimeters"
+        }
       ]
     },
     {
@@ -104,10 +141,22 @@
       "label": "Pivot",
       "default": "base",
       "options": [
-        { "value": "base", "label": "Bottom center on the ground" },
-        { "value": "center", "label": "Bounding-box center" },
-        { "value": "origin", "label": "Origin at the world origin, mesh stays" },
-        { "value": "as_modeled", "label": "Leave the pivot as modeled" }
+        {
+          "value": "base",
+          "label": "Bottom center on the ground"
+        },
+        {
+          "value": "center",
+          "label": "Bounding-box center"
+        },
+        {
+          "value": "origin",
+          "label": "Origin at the world origin, mesh stays"
+        },
+        {
+          "value": "as_modeled",
+          "label": "Leave the pivot as modeled"
+        }
       ]
     },
     {
@@ -122,9 +171,18 @@
       "label": "Export",
       "default": "both",
       "options": [
-        { "value": "both", "label": "GLB and FBX" },
-        { "value": "glb", "label": "GLB" },
-        { "value": "fbx", "label": "FBX" }
+        {
+          "value": "both",
+          "label": "GLB and FBX"
+        },
+        {
+          "value": "glb",
+          "label": "GLB"
+        },
+        {
+          "value": "fbx",
+          "label": "FBX"
+        }
       ]
     },
     {
@@ -143,8 +201,14 @@
       "label": "Blender",
       "default": "headless",
       "options": [
-        { "value": "headless", "label": "Headless Blender (safe default)" },
-        { "value": "mcp", "label": "Blender MCP socket (edits the open scene)" }
+        {
+          "value": "headless",
+          "label": "Headless Blender (safe default)"
+        },
+        {
+          "value": "mcp",
+          "label": "Blender MCP socket (edits the open scene)"
+        }
       ]
     },
     {
@@ -214,6 +278,13 @@
       "step": 1,
       "default": 9876,
       "integer": true
+    },
+    {
+      "type": "text",
+      "key": "editor_mcp_url",
+      "label": "Editor MCP URL",
+      "default": "http://127.0.0.1:8000/mcp",
+      "placeholder": "http://127.0.0.1:8000/mcp"
     }
   ],
   "pins": [],
@@ -245,7 +316,17 @@
       "image": "{{inputs.image}}",
       "image_2": "{{inputs.image_2}}",
       "image_3": "{{inputs.image_3}}",
-      "image_4": "{{inputs.image_4}}"
+      "image_4": "{{inputs.image_4}}",
+      "level_instance": "{{params.level_instance}}",
+      "editor_mcp_url": "{{params.editor_mcp_url}}",
+      "reference_bundle": "{{params.reference_bundle}}",
+      "image_5": "{{inputs.image_5}}",
+      "image_6": "{{inputs.image_6}}",
+      "mesh_1": "{{inputs.mesh_1}}",
+      "mesh_2": "{{inputs.mesh_2}}",
+      "mesh_3": "{{inputs.mesh_3}}",
+      "video": "{{inputs.video}}",
+      "files": "{{inputs.files}}"
     },
     "outputs": {
       "mesh": "glb_path"

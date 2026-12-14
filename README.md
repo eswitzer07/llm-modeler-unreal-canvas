@@ -84,6 +84,12 @@ python scripts/llm_modeler_secrets.py clear anthropic
 
 `set` reads the key from stdin, not from the command line. **LLM Modeler Status** reports set or unset. It does not print the key. Keys are not copied into job folders, prompts, logs, or error text.
 
+## Level Instances from the open level
+
+Set **Level Instance** on the card, or wire text into the **Level Instance** pin, to an actor label, a World asset path, or `selected` (the Level Instances selected in the level, or any selected actors). On Run, the worker connects to the Unreal Editor's MCP server (**Editor MCP URL**, `http://127.0.0.1:8000/mcp` by default), runs one Python script there that exports the static meshes inside the instance (nested instances included) to a GLB with Unreal's glTF exporter, without materials or textures, and adds it as a mesh reference. The brief gets a line with the blockout's size in cm. The level is not changed; an unloaded instance is loaded for the export.
+
+It needs the Model Context Protocol, Editor Toolset and Python Editor Script Plugin plugins in the editor, and Unreal's glTF Exporter. It refuses while Play In Editor runs.
+
 ## Blender
 
 Headless is the default. It starts a separate Blender and does not edit the file you have open. MCP mode is opt-in: it talks to the [Blender MCP addon](https://github.com/ahujasid/blender-mcp) on `127.0.0.1:9876` (JSON `execute_code` / `ping`) and **replaces the scene in that Blender**. Save first.

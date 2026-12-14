@@ -68,6 +68,8 @@ const DEFAULTS = {
   wait_minutes: 60,
   mcp_host: "127.0.0.1",
   mcp_port: 9876,
+  level_instance: "",
+  editor_mcp_url: "http://127.0.0.1:8000/mcp",
 };
 
 const IMAGE_PINS = [
@@ -166,6 +168,11 @@ function Editor({ node, canvasId }) {
       style: { ...inputStyle, width: "100%", resize: "vertical" },
       onChange: (event) => setParam("style_notes", event.target.value),
     })),
+    row("Level Instance", "level_instance", text("level_instance",
+      "Actor label, World path, or 'selected'. A wired value replaces this.")),
+    p.level_instance && note("On Run, the static meshes in this Level Instance are exported from the open " +
+      "Unreal level as one GLB blockout reference. The level is not changed."),
+    p.level_instance && row("Editor MCP URL", "editor_mcp_url", text("editor_mcp_url", "http://127.0.0.1:8000/mcp")),
     row("Provider", "provider", h(CustomSelect, {
       value: p.provider, options: PROVIDERS, onChange: (value) => {
         const previous = DEFAULT_MODELS[p.provider];
@@ -229,6 +236,7 @@ function inputPins() {
     ...MESH_PINS.map(([id, label]) => pin(id, "mesh", "input", { label })),
     pin("video", "video", "input", { label: "Video" }),
     pin("files", "text", "input", { label: "Files and URLs" }),
+    pin("level_instance", "text", "input", { label: "Level Instance" }),
   ];
 }
 
@@ -259,6 +267,10 @@ registerNodeKind({
         const params = shown(node.params);
         if (typeof staged.prompt === "string" && staged.prompt.trim()) params.prompt = staged.prompt.trim();
         if (typeof staged.style === "string" && staged.style.trim()) params.style_notes = staged.style.trim();
+        if (typeof staged.level_instance === "string" && staged.level_instance.trim()) {
+          params.level_instance = staged.level_instance.trim();
+        }
+        delete staged.level_instance;
         params.reference_bundle = JSON.stringify(staged);
         const result = await runWorkerJob("llm-modeler-mesh", { inputs: staged, params }, {
           signal, onProgress, canvasId, nodeId: node.id, requireReviewedModels,
