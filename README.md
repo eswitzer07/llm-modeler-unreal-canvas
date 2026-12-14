@@ -1,175 +1,129 @@
 # LLM Modeler for Unreal Canvas
 
-An Unreal Canvas card that models a mesh in Blender from as much reference as you can wire in, then returns a GLB the canvas can import like a Meshy result.
+An Unreal Canvas card where an LLM agent models a mesh in Blender from your references (images, meshes, splats, video, files and Level Instances in the open level) and hands back a GLB you can import into Unreal.
 
-It needs Unreal Canvas 0.21.0 or later (plugin API 1). The worker uses only the Python standard library. Blender is a separate install. Generation spends whatever the provider you pick charges, and only when you press Run.
+Needs Unreal Canvas 0.21.0 or later (plugin API 1) and a separate Blender install. The worker uses only the Python standard library. A run costs whatever your chosen provider charges, and only runs when you press **Run**.
 
 ## Install
 
 1. Open **Settings → Extensions → Install → From a git repository**.
-2. Paste:
-
-   `https://github.com/eswitzer07/llm-modeler-unreal-canvas.git`
-
-3. Set **Release tag** to `v0.1.0` and select **Install**.
+2. Paste `https://github.com/eswitzer07/llm-modeler-unreal-canvas.git`.
+3. Leave **Release tag** empty to follow `main`, or set it to the latest tag (see [CHANGELOG](CHANGELOG.md)). Select **Install**.
 4. Under **Installed → Plugins**, find **LLM Modeler** and select **Allow**.
 
-An empty release tag follows the default branch. To try a copy without Git, put this folder in the plugins folder **Settings → Extensions** names (`%APPDATA%\com.epicgames.unrealcanvas\plugins` on Windows) and select **Allow**.
+To update, reinstall with the newer tag and select **Allow** again if asked.
 
 ## Quick start
 
-In a graph:
+1. In a graph, add **LLM Modeler** (right-click, or **Insert → LLM Modeler**).
+2. Wire in references: a **Toolbox → Viewport Snapshot** (not Viewport Render, which starts Play In Editor), concept art, angle shots, meshes, video, or text for **Level Instance**.
+3. Write a **Brief**, pick a provider and model, and press **Run** once.
+4. The **Mesh** output is a GLB. Open it in the viewer and choose **Import to Content Browser** (unrigged files import as Static Meshes). The FBX and `.blend` are saved next to it.
 
-1. Add **Toolbox → Viewport Snapshot** and run it. Use Viewport Snapshot, not Viewport Render (that one starts Play In Editor).
-2. Add **LLM Modeler** (right-click, or **Insert → LLM Modeler**).
-3. Wire the snapshot into **Viewport snapshot**. Wire any other images into the angle pins, and a mesh into **Mesh**.
-4. Write a brief. The card shows the provider and model that the next Run will use.
-5. Press **Run** once.
-6. The **Mesh** output is a GLB. Open it in the viewer and choose **Import to Content Browser**. Unrigged meshes import as Static Meshes. The FBX and the `.blend` are written next to the GLB on disk.
+On a card outside a graph there are no pins; use the brief and **Extra files** instead.
 
-Canvas cards on the outer canvas have no pins. Reference wiring belongs in the graph. On a card by itself, use the brief and **Extra files** (one path or URL per line).
+## Inputs
 
-A Mesh toolshelf entry, **LLM Modeler (Blender)**, accepts one picture plus the same settings. The graph node is the one that takes the full reference set.
-
-## What you can feed it
-
-Six image pins, three mesh pins, one video pin, and a files pin. The files pin and **Extra files** take any number of paths or URLs, one per line. Arrays are accepted when Canvas sends them.
-
-| Kind | How it is recognized |
+| Pin | Type |
 | --- | --- |
-| Images | png, jpg, webp, and the usual still formats, including a folder of frames |
-| Meshes | fbx, obj, glb/gltf, stl, usd/usda/usdc/usdz, and a mesh `.ply` |
-| Blender | `.blend` |
-| Splats and point clouds | `.spz`, `.splat`, `.ksplat`, Gaussian `.ply`, other `.ply` point clouds |
-| Video | mp4, mov, webm, and the usual containers |
-| URLs | stored as links, not downloaded |
-| Anything else | copied and tagged `file` (or `text`) with the extension noted |
+| Brief, Style | text |
+| Viewport snapshot, Concept art, Angle ×4 | image |
+| Mesh ×3 | mesh |
+| Video | video |
+| Files and URLs | text, one path or URL per line (also the **Extra files** field) |
+| Level Instance | text: actor label, World asset path, or `selected` |
 
-A missing path is recorded as missing. It does not fail the job. Unknown bytes are still attached.
+Files are typed by extension: images and frame folders, meshes (fbx, obj, glb/gltf, stl, usd*), `.blend`, splats and point clouds (`.spz`, `.splat`, `.ksplat`, `.ply`), video, and URLs (linked, not downloaded). Anything else is still attached and tagged `file`. A missing path is noted, not fatal.
+
+### Level Instances
+
+Name a Level Instance (or type `selected`) and on Run the worker asks the open Unreal Editor, through its MCP server (**Editor MCP URL**, default `http://127.0.0.1:8000/mcp`), to export that instance's static meshes as a GLB in its local space. It's added as a mesh reference, and its size in cm goes into the brief.
+
+- Huge flat planes (ocean, ground) are left out and named in the brief.
+- Nested Level Instances aren't exported yet; the brief lists them.
+- The level isn't changed. Refuses during Play In Editor.
+- Needs the Model Context Protocol, Editor Toolset, Python Editor Script Plugin and glTF Exporter plugins enabled.
 
 ## Providers
 
-The card shows the provider and model before you run. One Run is one job. The node refuses a Canvas live loop.
-
 | Provider | What runs |
 | --- | --- |
-| Claude Code CLI | `claude -p` with the turn on stdin. Install Claude Code and sign in. |
-| Anthropic API | Messages API. Set `ANTHROPIC_API_KEY` or store a key (below). Set the model name. |
+| Claude Code CLI | `claude -p`. Install Claude Code and sign in. |
+| Anthropic API | Messages API with `ANTHROPIC_API_KEY` or a stored key. |
 | OpenAI Codex CLI | `codex exec`. Install Codex and sign in. |
-| OpenAI API | Chat completions. Set `OPENAI_API_KEY` or store a key. Set the model name. |
-| Hermes Agent CLI | `hermes -z PROMPT -m MODEL`, plus `--provider` and `--skills` when those fields are set. |
-| External agent / Grok Bot | Writes a job folder into the inbox and waits. No model call from this plugin. |
-| Custom command | One program and its arguments, not a shell. Placeholders below. |
+| OpenAI API | Chat Completions with `OPENAI_API_KEY` or a stored key. |
+| Hermes Agent CLI | `hermes -z PROMPT -m MODEL`, plus `--provider` / `--skills` when set. |
+| External agent / Grok Bot | Writes a job folder to the inbox and waits (see below). |
+| Custom command | Your program and arguments (no shell), with placeholders. |
 
-CLI and API providers do not get a free shell. Each call must answer with JSON:
+CLI and API providers reply with JSON, `{"done": false, "notes": "...", "script": "import bpy ..."}`. The worker runs the script in Blender, renders previews and sends them back, up to **Model calls** times (default 4). `done: true`, or the last call, exports.
 
-```json
-{"done": false, "notes": "what changed", "script": "import bpy\n..."}
-```
+### API keys
 
-The worker runs that script in Blender, renders previews, and sends the result back, up to **Model calls** (default 4). `done: true` exports. The last call exports anyway.
-
-API calls attach PNG, JPEG, WebP, and GIF references under 4 MB (up to 6). Larger files stay as paths in the job folder.
-
-### Keys
-
-Environment variables win and are never written to disk by this plugin. Otherwise the key is stored for this OS account: DPAPI on Windows, the login Keychain on macOS, Secret Service (`secret-tool`) on Linux.
+Environment variables win. Otherwise keys are stored for your OS account (DPAPI on Windows, Keychain on macOS, Secret Service on Linux). Keys never go into job folders, prompts, logs or errors.
 
 ```bash
-python scripts/llm_modeler_secrets.py set anthropic
-python scripts/llm_modeler_secrets.py set openai
+python scripts/llm_modeler_secrets.py set anthropic   # reads the key from stdin
 python scripts/llm_modeler_secrets.py status
 python scripts/llm_modeler_secrets.py clear anthropic
 ```
 
-`set` reads the key from stdin, not from the command line. **LLM Modeler Status** reports set or unset. It does not print the key. Keys are not copied into job folders, prompts, logs, or error text.
-
-## Level Instances from the open level
-
-Set **Level Instance** on the card, or wire text into the **Level Instance** pin, to an actor label, a World asset path, or `selected` (the Level Instances selected in the level, or any selected actors). On Run, the worker connects to the Unreal Editor's MCP server (**Editor MCP URL**, `http://127.0.0.1:8000/mcp` by default), runs one Python script there that exports the static meshes of the instance's World asset to a GLB with Unreal's glTF exporter, in the instance's local space and without textures, and adds it as a mesh reference. A flat plane far wider than everything else (an ocean or ground plane) is left out. Nested Level Instances are not included yet; the brief names them. The brief gets a line with the blockout's size in cm. The level is not changed; an unloaded instance is loaded for the export.
-
-It needs the Model Context Protocol, Editor Toolset and Python Editor Script Plugin plugins in the editor, and Unreal's glTF Exporter. It refuses while Play In Editor runs.
-
 ## Blender
 
-Headless is the default. It starts a separate Blender and does not edit the file you have open. MCP mode is opt-in: it talks to the [Blender MCP addon](https://github.com/ahujasid/blender-mcp) on `127.0.0.1:9876` (JSON `execute_code` / `ping`) and **replaces the scene in that Blender**. Save first.
+- **Headless** (default) starts a separate Blender and never touches the file you have open.
+- **Blender MCP socket** talks to the [Blender MCP addon](https://github.com/ahujasid/blender-mcp) on `127.0.0.1:9876` and **replaces the scene in that Blender**. Save first.
 
-Set **Blender path**, or `BLENDER_PATH`. If both are empty, the worker looks for `blender` on `PATH`, the usual Program Files / `Blender.app` / `/usr/bin/blender` installs, and `A:\blender-5.2.3-windows-x64\blender-5.2.3-windows-x64\blender.exe`.
+Set **Blender path** or `BLENDER_PATH`; otherwise it searches `PATH` and common install locations.
 
-The scene unit is the unit on the card (centimeters matches Unreal). The GLB is exported through Blender's glTF exporter so a real-world height stays a real-world height when Unreal imports it. FBX is written beside it when the export is FBX or both. The canvas mesh pin is always the GLB, which is the file Meshy-style mesh nodes hand back.
-
-Pivot: bottom center on the ground, bounding-box center, origin left at the world origin, or as modeled. A poly budget of 0 means no limit. On export, a mesh that is still over the budget is decimated toward it.
+Card settings: units (centimeters matches Unreal), pivot (bottom center, bounds center, world origin or as modeled), poly budget (0 = no limit; decimates on export if over), name and export format (GLB, FBX or both; a GLB is always written for the canvas).
 
 ## Job folder contract
 
-External agents and the custom command finish a folder. The inbox default is `%LOCALAPPDATA%\LLMModeler\inbox` on Windows, `~/Library/Application Support/LLMModeler/inbox` on macOS, and `$XDG_STATE_HOME/llm-modeler/inbox` (or `~/.local/state/llm-modeler/inbox`) on Linux. Set **Inbox** or `LLM_MODELER_INBOX`. `LATEST.txt` in the inbox is the newest job path.
+Used by **External agent / Grok Bot** and **Custom command**. Inbox: `%LOCALAPPDATA%\LLMModeler\inbox` (Windows), `~/Library/Application Support/LLMModeler/inbox` (macOS), `~/.local/state/llm-modeler/inbox` (Linux), or **Inbox** / `LLM_MODELER_INBOX`. `LATEST.txt` holds the newest job path.
 
 ```text
 job/
-  brief.md            human-readable instructions (same contract as this section)
-  manifest.json       machine-readable contract, version llm-modeler-job/1
-  references/         copied files; manifest paths are relative
-  output/Name.glb     required for the canvas
-  output/Name.fbx     when export is fbx or both
-  output/Name.blend   the editable scene
+  brief.md          instructions for the agent
+  manifest.json     references and settings (llm-modeler-job/1)
+  references/       copied reference files
+  output/Name.glb   required
+  output/Name.fbx   when export is FBX or both
+  output/Name.blend editable scene
   previews/*.png
-  result.json         written by the agent
-  DONE                empty file, written after result.json
-  CANCEL              written by the worker when the run is cancelled; stop if you see it
+  result.json       written by the agent
+  DONE              empty, written after result.json
+  CANCEL            written by the worker; stop if present
   log.txt
 ```
 
-`manifest.json` lists every reference as `type`, `path`, `source`, `notes`, and `missing`. Types are `image`, `image_sequence`, `mesh`, `blend`, `splat`, `point_cloud`, `video`, `text`, `url`, and `file`. It also lists `poly_budget` (`null` means none), `units`, `target_size`, `pivot`, `name`, `export_format`, and `blender.path`.
+`manifest.json` lists each reference (`type`, `path`, `source`, `notes`, `missing`) plus `poly_budget`, `units`, `target_size`, `pivot`, `name`, `export_format` and `blender.path`.
 
-`result.json`:
+`result.json`, with paths relative to the job folder:
 
 ```json
-{
-  "ok": true,
-  "mesh": "output/Name.glb",
-  "fbx": "output/Name.fbx",
-  "blend": "output/Name.blend",
-  "previews": ["previews/final.png"],
-  "log": "what you did"
-}
+{"ok": true, "mesh": "output/Name.glb", "fbx": "output/Name.fbx", "blend": "output/Name.blend", "previews": ["previews/final.png"], "log": "what you did"}
 ```
 
-Paths are relative to the job folder. Failure is `{"ok": false, "error": "why"}`. Then write `DONE`. If `CANCEL` appears, stop without another model call.
+On failure write `{"ok": false, "error": "why"}`, then `DONE`. The worker waits until `DONE` or **Wait (minutes)**. Never write keys or passwords into the folder.
 
-Do not read environment variables. Do not write API keys, tokens, or passwords into the folder, the blend file, or `result.json`.
-
-Custom command placeholders (quote them; the command is not run in a shell): `{job_dir}` `{manifest}` `{brief_file}` `{prompt_file}` `{output_mesh}` `{output_fbx}` `{output_blend}` `{output_dir}` `{previews_dir}` `{blender}` `{model}` `{name}`.
-
-Example: `agent --job "{job_dir}"`. The command should follow this contract. The worker waits until `DONE` or `result.json`, or until **Wait (minutes)**.
-
-Grok Bot has no public API. Point it at the inbox. The job folder is the whole assignment.
-
-## How the mesh gets back into Unreal
-
-The worker writes a GLB and returns `glb_path`. The mesh service maps that field to the mesh output (`"mesh": "glb_path"`), the same mapping as the Meshy Canvas extension. The graph card returns `outputFilePaths: { "output.glb": <path> }`, which is how Meshy's Text to 3D, Multi-View, Remesh, and Retexture nodes hand a model to Canvas. Canvas shows the mesh on the card. **Import to Content Browser** (Epic's mesh route) imports an unrigged file as a Static Mesh. The FBX and `.blend` stay beside the GLB for a manual import or for more editing.
+Custom command placeholders (quote them): `{job_dir}` `{manifest}` `{brief_file}` `{prompt_file}` `{output_mesh}` `{output_fbx}` `{output_blend}` `{output_dir}` `{previews_dir}` `{blender}` `{model}` `{name}`. Example: `agent --job "{job_dir}"`.
 
 ## Develop
 
 ```text
-manifest.json                 plugin manifest (Canvas plugin API 1)
-schemas/                      provider, model, and services Canvas lists
-worker-specs/                 the Python worker Canvas runs
-scripts/llm_modeler_worker.py job loop
-scripts/llm_modeler_job.py    job folder and reference types
-scripts/llm_modeler_providers.py
-scripts/llm_modeler_blender.py
-scripts/blender_driver.py     runs inside Blender
-scripts/llm_modeler_secrets.py
-scripts/llm_modeler_redact.py
-dist/index.js                 LLM Modeler and Status cards
-tests/                        python -m unittest
+manifest.json                      plugin manifest
+dist/index.js                      LLM Modeler and Status cards
+schemas/, worker-specs/            services and worker Canvas runs
+scripts/llm_modeler_worker.py      job loop
+scripts/llm_modeler_job.py         job folder and reference types
+scripts/llm_modeler_providers.py   provider calls
+scripts/llm_modeler_blender.py     Blender launch; blender_driver.py runs inside it
+scripts/llm_modeler_unreal.py      Editor MCP client and Level Instance export
+scripts/llm_modeler_secrets.py     key storage; llm_modeler_redact.py redaction
+tests/
 ```
 
 ```bash
-python -m unittest
+python -m unittest discover -s tests
 node --check dist/index.js
 ```
-
-## What was checked without Unreal
-
-The worker tests cover job folders, reference types, provider commands, and secret redaction. They do not start Blender or call a provider. This environment has no Unreal Engine 5.9 install, so the plugin was not loaded in the editor, and a mesh was not imported into a level. The return path is the one in the published Meshy Unreal Canvas extension. A public Rodin *Canvas* extension was not found; Rodin's Unreal plugin is a conventional editor plugin, not a Canvas `manifest.json` package.
