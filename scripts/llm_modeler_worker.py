@@ -26,7 +26,9 @@ import llm_modeler_secrets as secrets
 import llm_modeler_unreal as unreal
 
 STEP_TIMEOUT = 15 * 60
-API_TIMEOUT = 120
+# One model call writes a whole Blender script; large models often need several minutes.
+MODEL_TIMEOUT = 15 * 60
+API_TIMEOUT = 10 * 60
 
 
 def modeling_turn(manifest: dict, *, step: int, feedback: list[str], secrets_values: list[str]) -> str:
@@ -328,7 +330,7 @@ class Jobs:
         program = spec["argv"][0]
         if shutil.which(program) is None and not Path(program).is_file():
             raise RuntimeError(f"{program} was not found on PATH. Install it, or choose another provider.")
-        code, output, err = self.run_process(spec["argv"], stdin=spec["stdin"], scrub=False, timeout=API_TIMEOUT)
+        code, output, err = self.run_process(spec["argv"], stdin=spec["stdin"], scrub=False, timeout=MODEL_TIMEOUT)
         text = output.strip() or err.strip()
         if code != 0 and not text:
             raise RuntimeError(f"{provider} exited {code}")
@@ -529,19 +531,21 @@ class Jobs:
             stderr=subprocess.PIPE,
             env=blender.scrubbed_env() if scrub else None,
         )
-        if stdin:
-            assert proc.stdin is not None
-            proc.stdin.write(stdin.encode("utf-8"))
-        if proc.stdin is not None:
-            proc.stdin.close()
+        # communicate() drains stdout and stderr while it waits, so a child that prints
+        # more than the pipe buffer (a long script reply, Blender's console) never stalls.
+        data = stdin.encode("utf-8") if stdin else None
         started = time.monotonic()
-        while proc.poll() is None:
-            self._check_cancel(proc)
-            if time.monotonic() - started > timeout:
-                proc.kill()
-                raise RuntimeError("The command timed out")
-            time.sleep(0.4)
-        output, err = proc.communicate()
+        while True:
+            try:
+                output, err = proc.communicate(input=data, timeout=0.4)
+                break
+            except subprocess.TimeoutExpired:
+                data = None  # input is sent once; later calls only keep reading
+                self._check_cancel(proc)
+                if time.monotonic() - started > timeout:
+                    proc.kill()
+                    proc.communicate()
+                    raise RuntimeError(f"The command timed out after {int(timeout // 60)} min: {Path(argv[0]).name}")
         text = redact.redact(output.decode("utf-8", "replace"), self.secret_values)
         err_text = redact.redact(err.decode("utf-8", "replace"), self.secret_values)
         return proc.returncode or 0, text, err_text

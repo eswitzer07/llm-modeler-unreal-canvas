@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.2.3] - 2026-12-14
+
+- Fix: "The command timed out" on CLI provider calls. CLI model calls now get 15 minutes (was 120 s) and Anthropic/OpenAI API calls 10 minutes.
+- Fix: the worker now reads CLI and Blender output while waiting, so a long reply no longer fills the pipe and stalls until the time limit. A timeout kills and reaps the process with a clear message.
+
 ## [0.2.2] - 2026-12-14
 
 - Fix: mesh service failed schema validation (meshMetadata.multiview must be "images"), so the LLM Modeler route never loaded.
