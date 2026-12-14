@@ -94,6 +94,16 @@ class UnrealTests(unittest.TestCase):
             unreal._tool_value({"isError": True, "content": [{"type": "text", "text": "No Level Instance named 'x'"}]})
 
 
+class NoteTests(unittest.TestCase):
+    def test_note_names_dropped_planes_and_space(self):
+        info = {"parts": [{"label": "LI_Rig", "actors": 9, "space": "local space of the Level Instance",
+                           "size_cm": [3595.2, 14147.6, 4670.0], "dropped": ["Ocean"], "nested_skipped": []}]}
+        note = unreal.blockout_note(info)
+        self.assertIn("3595.2 x 14147.6 x 4670 cm", note)
+        self.assertIn("Ocean", note)
+        self.assertIn("local space", note)
+
+
 class WorkerLevelInstanceTests(unittest.TestCase):
     def test_level_instance_becomes_a_mesh_reference_and_brief_note(self):
         tmp = tempfile.TemporaryDirectory()

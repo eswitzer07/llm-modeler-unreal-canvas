@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1] - 2026-12-14
+
+- Fix: a Level Instance exported an empty GLB. Unreal's glTF exporter skips actors inside a Level Instance's sub-level when given the open level, so each Level Instance now exports from its own World asset, in the instance's local space. A selection of plain actors still exports from the open level.
+- Flat planes far wider than the rest (an ocean or ground plane) are left out of the blockout and its size, and named in the brief.
+- An export with no geometry (under 1 KB) fails with a message instead of passing an empty file on.
+- Several selected Level Instances export one GLB each.
+
 ## [0.2.0] - 2026-12-14
 
 - Level Instance input. Name a Level Instance (actor label or World asset path), or type `selected`, in the card's **Level Instance** field or wire text into its **Level Instance** pin. On Run the worker asks the open Unreal Editor, through its MCP server, to export the static meshes inside it as one GLB, and adds it as a mesh reference with its size in cm. The level is not changed.

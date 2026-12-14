@@ -86,7 +86,7 @@ python scripts/llm_modeler_secrets.py clear anthropic
 
 ## Level Instances from the open level
 
-Set **Level Instance** on the card, or wire text into the **Level Instance** pin, to an actor label, a World asset path, or `selected` (the Level Instances selected in the level, or any selected actors). On Run, the worker connects to the Unreal Editor's MCP server (**Editor MCP URL**, `http://127.0.0.1:8000/mcp` by default), runs one Python script there that exports the static meshes inside the instance (nested instances included) to a GLB with Unreal's glTF exporter, without materials or textures, and adds it as a mesh reference. The brief gets a line with the blockout's size in cm. The level is not changed; an unloaded instance is loaded for the export.
+Set **Level Instance** on the card, or wire text into the **Level Instance** pin, to an actor label, a World asset path, or `selected` (the Level Instances selected in the level, or any selected actors). On Run, the worker connects to the Unreal Editor's MCP server (**Editor MCP URL**, `http://127.0.0.1:8000/mcp` by default), runs one Python script there that exports the static meshes of the instance's World asset to a GLB with Unreal's glTF exporter, in the instance's local space and without textures, and adds it as a mesh reference. A flat plane far wider than everything else (an ocean or ground plane) is left out. Nested Level Instances are not included yet; the brief names them. The brief gets a line with the blockout's size in cm. The level is not changed; an unloaded instance is loaded for the export.
 
 It needs the Model Context Protocol, Editor Toolset and Python Editor Script Plugin plugins in the editor, and Unreal's glTF Exporter. It refuses while Play In Editor runs.
 

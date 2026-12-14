@@ -238,7 +238,8 @@ class Jobs:
             raise RuntimeError(str(error)) from None
         note = unreal.blockout_note(info)
         self.tick(note, 0.06)
-        references = list(references) + [("level_instance", str(info.get("path") or dest))]
+        paths = info.get("paths") or [info.get("path") or str(dest)]
+        references = list(references) + [("level_instance", str(path)) for path in paths]
         brief = (brief.rstrip() + "\n\n" + note).strip()
         return brief, references
 

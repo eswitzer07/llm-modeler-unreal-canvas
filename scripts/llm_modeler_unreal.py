@@ -28,12 +28,14 @@ class EditorError(RuntimeError):
 EXPORT_SCRIPT = r'''
 # LLM Modeler: export a Level Instance blockout to GLB (read-only for the level)
 import os
+import statistics
 TARGET = {target}
 OUT = {out}
-world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+editor = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
+world = editor.get_editor_world()
 if world is None:
     raise RuntimeError("No level is open in the Unreal Editor.")
-if unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_game_world():
+if editor.get_game_world():
     raise RuntimeError("Stop Play In Editor first, then run LLM Modeler again.")
 instances = list(unreal.GameplayStatics.get_all_actors_of_class(world, unreal.LevelInstance))
 key = TARGET.strip().lower()
@@ -45,43 +47,31 @@ if key in ("", "selected", "selection"):
 else:
     picks = [a for a in instances if a.get_actor_label().lower() == key or a.get_name().lower() == key]
     if not picks:
-        picks = [a for a in instances if key in a.get_world_asset().get_path_name().lower()][:1] if instances else []
+        picks = [a for a in instances if key in a.get_world_asset().get_path_name().lower()][:1]
     if not picks:
         names = ", ".join(sorted(a.get_actor_label() for a in instances)[:20]) or "none in this level"
         raise RuntimeError("No Level Instance named '%s'. Level Instances here: %s" % (TARGET, names))
 
-all_actors = list(unreal.GameplayStatics.get_all_actors_of_class(world, unreal.Actor))
-found = []
-seen = set()
+def meshy(actors):
+    return [a for a in actors if a is not None and a.get_components_by_class(unreal.StaticMeshComponent)]
 
-async def gather(actor, depth):
-    if actor is None or actor.get_path_name() in seen or depth > 8:
-        return
-    seen.add(actor.get_path_name())
-    if isinstance(actor, unreal.LevelInstance):
-        if not actor.is_loaded():
-            actor.load_level_instance()
-            for _ in range(200):
-                if actor.is_loaded():
-                    break
-                await asyncio.sleep(0.05)
-        level = actor.get_loaded_level()
-        if level is None:
-            raise RuntimeError("Level Instance '%s' did not load." % actor.get_actor_label())
-        for inner in all_actors:
-            if inner is not None and inner != actor and inner.get_level() == level:
-                await gather(inner, depth + 1)
-        # A freshly loaded instance adds actors the first list did not have.
-        for inner in unreal.GameplayStatics.get_all_actors_of_class(world, unreal.Actor):
-            if inner is not None and inner != actor and inner.get_level() == level:
-                await gather(inner, depth + 1)
-    elif actor.get_components_by_class(unreal.StaticMeshComponent):
-        found.append(actor)
+def bounds(actor):
+    origin, extent = actor.get_actor_bounds(False)
+    return origin, extent
 
-for pick in picks:
-    await gather(pick, 0)
-if not found:
-    raise RuntimeError("'%s' holds no static meshes to export." % TARGET)
+def drop_ground_planes(actors):
+    # An ocean, terrain or ground plane: flat and far wider than everything else. It would swamp the blockout.
+    if len(actors) < 2:
+        return actors, []
+    foot = [max(bounds(a)[1].x, bounds(a)[1].y) for a in actors]
+    med = statistics.median(foot)
+    keep, dropped = [], []
+    for actor, f in zip(actors, foot):
+        if med > 0 and f > 20 * med and bounds(actor)[1].z * 2 < 0.02 * f:
+            dropped.append(actor.get_actor_label())
+        else:
+            keep.append(actor)
+    return keep, dropped
 
 opts = unreal.GLTFExportOptions()
 for name, value in (
@@ -95,25 +85,55 @@ for name, value in (
     except Exception:
         pass
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
-messages = unreal.GLTFExporter.export_to_gltf(world, OUT, opts, set(found))
-errors = [str(e) for e in (messages.errors if messages else [])]
-if not os.path.isfile(OUT):
-    raise RuntimeError("Unreal's glTF exporter wrote no file. " + "; ".join(errors))
+stem, ext = os.path.splitext(OUT)
 
-low = [float("inf")] * 3
-high = [float("-inf")] * 3
-for actor in found:
-    origin, extent = actor.get_actor_bounds(False)
-    for i, axis in enumerate("xyz"):
-        c, e = getattr(origin, axis), getattr(extent, axis)
-        low[i] = min(low[i], c - e)
-        high[i] = max(high[i], c + e)
+# A Level Instance's actors live in a sub-level that Unreal's glTF exporter skips when it is given the
+# open level, so each Level Instance exports from its own World asset, in the instance's local space.
+# Plain actors (a selection with no Level Instance) export from the open level, in world space.
+jobs = []
+plain = [a for a in picks if not isinstance(a, unreal.LevelInstance)]
+for actor in picks:
+    if isinstance(actor, unreal.LevelInstance):
+        source = actor.get_world_asset()
+        if source is None:
+            raise RuntimeError("Level Instance '%s' has no World asset." % actor.get_actor_label())
+        inner = list(unreal.GameplayStatics.get_all_actors_of_class(source, unreal.Actor))
+        nested = [a.get_actor_label() for a in inner if isinstance(a, unreal.LevelInstance)]
+        jobs.append((actor.get_actor_label(), source, meshy(inner), "local space of the Level Instance", nested))
+if plain:
+    jobs.append(("selection", world, meshy(plain), "world space", []))
+
+results = []
+for index, (label, source, actors, space, nested) in enumerate(jobs):
+    actors, dropped = drop_ground_planes(actors)
+    if not actors:
+        raise RuntimeError("'%s' holds no static meshes to export." % label)
+    path = OUT if index == 0 else "%s_%d%s" % (stem, index + 1, ext)
+    messages = unreal.GLTFExporter.export_to_gltf(source, path, opts, set(actors))
+    errors = [str(e) for e in (messages.errors if messages else [])]
+    if not os.path.isfile(path) or os.path.getsize(path) < 1024:
+        raise RuntimeError("Unreal's glTF exporter wrote no geometry for '%s'. %s" % (label, "; ".join(errors)))
+    low = [float("inf")] * 3
+    high = [float("-inf")] * 3
+    for actor in actors:
+        origin, extent = bounds(actor)
+        for i, axis in enumerate("xyz"):
+            low[i] = min(low[i], getattr(origin, axis) - getattr(extent, axis))
+            high[i] = max(high[i], getattr(origin, axis) + getattr(extent, axis))
+    results.append({{
+        "path": path, "label": label, "actors": len(actors), "space": space,
+        "size_cm": [round(high[i] - low[i], 1) for i in range(3)],
+        "dropped": dropped, "nested_skipped": nested, "errors": errors,
+    }})
+first = results[0]
 {{
-    "path": OUT,
-    "labels": [p.get_actor_label() for p in picks],
-    "actors": len(found),
-    "size_cm": [round(high[i] - low[i], 1) for i in range(3)],
-    "errors": errors,
+    "path": first["path"],
+    "paths": [r["path"] for r in results],
+    "labels": [r["label"] for r in results],
+    "actors": sum(r["actors"] for r in results),
+    "size_cm": first["size_cm"],
+    "parts": results,
+    "errors": [e for r in results for e in r["errors"]],
 }}
 '''
 
@@ -247,11 +267,18 @@ def export_level_instance(target: str, out_path: str, url: str = DEFAULT_URL, cl
 
 
 def blockout_note(info: dict) -> str:
-    size = info.get("size_cm") or []
-    dims = " x ".join(f"{v:g}" for v in size) if len(size) == 3 else "unknown"
-    names = ", ".join(info.get("labels") or []) or "selection"
-    return (
-        f"Blockout exported from the Unreal level: {names} ({info.get('actors', '?')} mesh actors). "
-        f"Overall size X x Y x Z = {dims} cm in Unreal (Z is up). The GLB is in meters with glTF's Y-up axes, "
-        "positioned in world space. Treat it as a rough blockout: match footprint, height and proportions loosely."
-    )
+    lines = []
+    for part in info.get("parts") or [info]:
+        size = part.get("size_cm") or []
+        dims = " x ".join(f"{v:g}" for v in size) if len(size) == 3 else "unknown"
+        line = (f"Blockout '{part.get('label') or ', '.join(info.get('labels') or []) or 'selection'}' exported from "
+                f"the Unreal level ({part.get('actors', '?')} mesh actors, {part.get('space', 'world space')}). "
+                f"Overall size X x Y x Z = {dims} cm in Unreal (Z is up).")
+        if part.get("dropped"):
+            line += f" Left out as ground or ocean planes: {', '.join(part['dropped'])}."
+        if part.get("nested_skipped"):
+            line += f" Nested Level Instances not included: {', '.join(part['nested_skipped'])}."
+        lines.append(line)
+    lines.append("The GLB is in meters with glTF's Y-up axes. Treat it as a rough blockout: "
+                 "match footprint, height and proportions loosely.")
+    return " ".join(lines)
