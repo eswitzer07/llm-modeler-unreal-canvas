@@ -330,7 +330,8 @@ class Jobs:
         program = spec["argv"][0]
         if shutil.which(program) is None and not Path(program).is_file():
             raise RuntimeError(f"{program} was not found on PATH. Install it, or choose another provider.")
-        code, output, err = self.run_process(spec["argv"], stdin=spec["stdin"], scrub=False, timeout=MODEL_TIMEOUT)
+        code, output, err = self.run_process(spec["argv"], stdin=spec["stdin"], scrub=False, timeout=MODEL_TIMEOUT,
+                                             cwd=str(self.job_dir) if self.job_dir else None)
         text = output.strip() or err.strip()
         if code != 0 and not text:
             raise RuntimeError(f"{provider} exited {code}")
@@ -523,13 +524,15 @@ class Jobs:
         if path.stat().st_size < 12 or not path.read_bytes()[:4] == b"glTF":
             raise RuntimeError(f"{path.name} is not a GLB file")
 
-    def run_process(self, argv: list[str], *, stdin: str = "", scrub: bool = False, timeout: float = STEP_TIMEOUT):
+    def run_process(self, argv: list[str], *, stdin: str = "", scrub: bool = False, timeout: float = STEP_TIMEOUT,
+                    cwd: str | None = None):
         proc = subprocess.Popen(
             argv,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             env=blender.scrubbed_env() if scrub else None,
+            cwd=cwd,
         )
         # communicate() drains stdout and stderr while it waits, so a child that prints
         # more than the pipe buffer (a long script reply, Blender's console) never stalls.

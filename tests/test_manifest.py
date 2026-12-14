@@ -16,7 +16,7 @@ class ManifestTests(unittest.TestCase):
     def test_contributions_exist_and_agree(self):
         manifest = load(ROOT / "manifest.json")
         self.assertEqual(manifest["apiVersion"], 1)
-        self.assertEqual(manifest["version"], "0.2.3")
+        self.assertEqual(manifest["version"], "0.2.4")
         self.assertEqual(manifest["name"], "LLM Modeler")
         worker = load(ROOT / "worker-specs" / "llm-modeler-worker.json")
         self.assertEqual(worker["id"], manifest["contributes"]["workers"][0])

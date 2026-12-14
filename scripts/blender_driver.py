@@ -13,6 +13,7 @@ pivot and size, and writes the GLB, FBX, and final blend named in manifest.json.
 from __future__ import annotations
 
 import json
+import os
 import sys
 import traceback
 from pathlib import Path
@@ -159,6 +160,10 @@ def _render_previews(bpy, job: Path, step: int) -> list[str]:
 
     cam_data = bpy.data.cameras.new("LLMPreviewCam")
     cam_data.lens = 50
+    # Blender's default clip range (0.1 to 100 units) hides anything large. In centimeters
+    # a building-sized asset is thousands of units across, so fit the range to the view.
+    cam_data.clip_start = max(0.001, size * 0.001)
+    cam_data.clip_end = distance + size * 4
     camera = bpy.data.objects.new("LLMPreviewCam", cam_data)
     light_data = bpy.data.lights.new("LLMPreviewLight", "SUN")
     light_data.energy = 3
@@ -297,7 +302,13 @@ def _model(job: Path, step: int) -> None:
     ok = True
     if script.is_file() and script.read_text(encoding="utf-8").strip():
         try:
-            stdout = _run_user_script(script)
+            # Reference paths in the brief are relative to the job folder.
+            previous = os.getcwd()
+            os.chdir(job)
+            try:
+                stdout = _run_user_script(script)
+            finally:
+                os.chdir(previous)
         except Exception as exc:
             ok = False
             error = f"{type(exc).__name__}: {exc}\n{traceback.format_exc()}"

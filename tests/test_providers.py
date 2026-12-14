@@ -16,7 +16,15 @@ class ProviderCommandTests(unittest.TestCase):
         command = providers.command_for(
             "claude-cli", model="claude-sonnet-4-5", turn=f"model a crate {SECRET}", secrets=[SECRET],
         )
-        self.assertEqual(command["argv"], ["claude", "-p", "--output-format", "text", "--model", "claude-sonnet-4-5"])
+        argv = command["argv"]
+        self.assertEqual(argv[:4], ["claude", "-p", "--output-format", "text"])
+        self.assertEqual(argv[-2:], ["--model", "claude-sonnet-4-5"])
+        # A plain completion: no tools, no MCP servers, no user settings, no saved session.
+        self.assertEqual(argv[argv.index("--tools") + 1], "")
+        self.assertEqual(argv[argv.index("--setting-sources") + 1], "")
+        self.assertIn("--strict-mcp-config", argv)
+        self.assertIn("--no-session-persistence", argv)
+        self.assertEqual(argv[argv.index("--system-prompt") + 1], providers.CLAUDE_SYSTEM_PROMPT)
         self.assertNotIn(SECRET, command["stdin"])
         self.assertNotIn(SECRET, " ".join(command["argv"]))
         self.assertIn("[redacted]", command["stdin"])

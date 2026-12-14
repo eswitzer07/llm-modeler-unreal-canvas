@@ -73,6 +73,13 @@ def hermes_prompt(prompt_file: str, turn: str) -> str:
     return f"Read {prompt_file} and reply with only the JSON object it requests."
 
 
+CLAUDE_SYSTEM_PROMPT = (
+    "You write Blender Python scripts that build game-ready meshes. "
+    "Reply with exactly the one JSON object the user asks for and nothing else. "
+    "You have no tools: do not try to read files or run commands."
+)
+
+
 def command_for(provider: str, *, model: str = "", prompt_file: str = "", turn: str = "",
                 hermes_provider: str = "", hermes_skills: str = "", custom_template: str = "",
                 placeholders: dict | None = None, secrets: list[str] | None = None) -> dict | None:
@@ -88,7 +95,13 @@ def command_for(provider: str, *, model: str = "", prompt_file: str = "", turn: 
     if provider in API_PROVIDERS or provider == "external":
         return None
     if provider == "claude-cli":
-        argv = ["claude", "-p", "--output-format", "text"]
+        # A plain completion, not a Claude Code agent session: no tools, no MCP servers,
+        # no user settings/hooks/memory, nothing saved, and a short system prompt in place
+        # of the agent one. Without these, -p runs the full agent, which explores the disk
+        # looking for Blender and can spend many minutes before it answers.
+        argv = ["claude", "-p", "--output-format", "text",
+                "--tools", "", "--strict-mcp-config", "--setting-sources", "",
+                "--no-session-persistence", "--system-prompt", CLAUDE_SYSTEM_PROMPT]
         if model:
             argv += ["--model", model]
         return {"argv": argv, "stdin": turn}

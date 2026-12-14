@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.4] - 2026-12-14
+
+- Faster Claude Code CLI calls: `claude -p` now runs as a plain completion (no tools, user MCP servers, settings, memory or session persistence) with its own system prompt, instead of the full agent (about 12 minutes per call before). Subscription login still works.
+- The CLI model call and the user's Blender script run in the job folder, so the brief's relative `references/...` paths load (the Level Instance blockout GLB never imported before).
+- Fix: blank grey previews on large models. The preview camera's clip range now fits the model's size.
+
 ## [0.2.3] - 2026-12-14
 
 - Fix: "The command timed out" on CLI provider calls. CLI model calls now get 15 minutes (was 120 s) and Anthropic/OpenAI API calls 10 minutes.
