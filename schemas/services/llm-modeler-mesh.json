@@ -12,7 +12,7 @@
   "provider": "llm-modeler",
   "meshMetadata": {
     "segmentation": false,
-    "multiview": true
+    "multiview": "images"
   },
   "imageSlots": [
     {

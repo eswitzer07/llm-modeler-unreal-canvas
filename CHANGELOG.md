@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.2] - 2026-12-14
+
+- Fix: mesh service failed schema validation (meshMetadata.multiview must be "images"), so the LLM Modeler route never loaded.
+
 ## [0.2.1] - 2026-12-14
 
 - Fix: a Level Instance exported an empty GLB. Unreal's glTF exporter skips actors inside a Level Instance's sub-level when given the open level, so each Level Instance now exports from its own World asset, in the instance's local space. A selection of plain actors still exports from the open level.
