@@ -1,0 +1,7 @@
+{
+  "kind": "provider",
+  "id": "llm-modeler",
+  "displayName": "LLM Modeler",
+  "group": "LLM Modeler",
+  "defaultAuth": "none"
+}

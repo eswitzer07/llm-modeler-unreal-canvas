@@ -1,0 +1,21 @@
+{
+  "kind": "service",
+  "id": "llm-modeler-status",
+  "label": "LLM Modeler Status",
+  "category": "worker",
+  "capabilities": [
+    "llm-modeler-status"
+  ],
+  "auth": "none",
+  "version": 1,
+  "params": [],
+  "pins": [],
+  "transport": {
+    "kind": "local-worker",
+    "worker": "llm-modeler-status",
+    "inputs": {},
+    "outputs": {
+      "text": "text"
+    }
+  }
+}

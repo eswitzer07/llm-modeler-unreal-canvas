@@ -1,0 +1,9 @@
+{
+  "kind": "model",
+  "id": "llm-modeler-mesh-model",
+  "displayName": "LLM Modeler (Blender)",
+  "category": "mesh-generator",
+  "capabilities": [
+    "img2mesh"
+  ]
+}

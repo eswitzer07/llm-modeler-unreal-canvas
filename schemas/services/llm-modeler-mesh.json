@@ -1,0 +1,254 @@
+{
+  "kind": "service",
+  "id": "llm-modeler-mesh",
+  "label": "LLM Modeler (Blender)",
+  "category": "mesh-generator",
+  "capabilities": [
+    "img2mesh"
+  ],
+  "auth": "none",
+  "version": 1,
+  "modelId": "llm-modeler-mesh-model",
+  "provider": "llm-modeler",
+  "meshMetadata": {
+    "segmentation": false,
+    "multiview": true
+  },
+  "imageSlots": [
+    {
+      "key": "image",
+      "label": "Viewport snapshot",
+      "required": false,
+      "semantic": "source_image"
+    },
+    {
+      "key": "image_2",
+      "label": "Concept art",
+      "required": false
+    },
+    {
+      "key": "image_3",
+      "label": "Angle",
+      "required": false
+    },
+    {
+      "key": "image_4",
+      "label": "Angle",
+      "required": false
+    }
+  ],
+  "maxImageSlots": 4,
+  "params": [
+    {
+      "type": "select",
+      "key": "provider",
+      "label": "Provider",
+      "default": "claude-cli",
+      "options": [
+        { "value": "claude-cli", "label": "Claude Code CLI" },
+        { "value": "anthropic", "label": "Anthropic API" },
+        { "value": "codex-cli", "label": "OpenAI Codex CLI" },
+        { "value": "openai", "label": "OpenAI API" },
+        { "value": "hermes", "label": "Hermes Agent CLI" },
+        { "value": "external", "label": "External agent / Grok Bot" },
+        { "value": "custom", "label": "Custom command" }
+      ]
+    },
+    {
+      "type": "text",
+      "key": "model",
+      "label": "Model",
+      "default": "claude-sonnet-4-5",
+      "placeholder": "Provider default if empty"
+    },
+    {
+      "type": "text",
+      "key": "style_notes",
+      "label": "Style notes",
+      "default": "",
+      "placeholder": "Clean game mesh, hard-surface, tri count feel"
+    },
+    {
+      "type": "number",
+      "key": "poly_budget",
+      "label": "Poly budget (0 = none)",
+      "min": 0,
+      "max": 2000000,
+      "step": 500,
+      "default": 0,
+      "integer": true
+    },
+    {
+      "type": "select",
+      "key": "units",
+      "label": "Units",
+      "default": "centimeters",
+      "options": [
+        { "value": "meters", "label": "Meters" },
+        { "value": "centimeters", "label": "Centimeters (Unreal)" },
+        { "value": "millimeters", "label": "Millimeters" }
+      ]
+    },
+    {
+      "type": "number",
+      "key": "target_size",
+      "label": "Height (0 = leave as modeled)",
+      "min": 0,
+      "max": 100000,
+      "step": 1,
+      "default": 0
+    },
+    {
+      "type": "select",
+      "key": "pivot",
+      "label": "Pivot",
+      "default": "base",
+      "options": [
+        { "value": "base", "label": "Bottom center on the ground" },
+        { "value": "center", "label": "Bounding-box center" },
+        { "value": "origin", "label": "Origin at the world origin, mesh stays" },
+        { "value": "as_modeled", "label": "Leave the pivot as modeled" }
+      ]
+    },
+    {
+      "type": "text",
+      "key": "name",
+      "label": "Asset name",
+      "default": "Model"
+    },
+    {
+      "type": "select",
+      "key": "export_format",
+      "label": "Export",
+      "default": "both",
+      "options": [
+        { "value": "both", "label": "GLB and FBX" },
+        { "value": "glb", "label": "GLB" },
+        { "value": "fbx", "label": "FBX" }
+      ]
+    },
+    {
+      "type": "number",
+      "key": "max_iterations",
+      "label": "Max model calls",
+      "min": 1,
+      "max": 12,
+      "step": 1,
+      "default": 4,
+      "integer": true
+    },
+    {
+      "type": "select",
+      "key": "blender_mode",
+      "label": "Blender",
+      "default": "headless",
+      "options": [
+        { "value": "headless", "label": "Headless Blender (safe default)" },
+        { "value": "mcp", "label": "Blender MCP socket (edits the open scene)" }
+      ]
+    },
+    {
+      "type": "text",
+      "key": "blender_path",
+      "label": "Blender path",
+      "default": "",
+      "placeholder": "Blank detects an install, including BLENDER_PATH"
+    },
+    {
+      "type": "text",
+      "key": "extra_files",
+      "label": "Extra files and URLs",
+      "default": "",
+      "placeholder": "One path or URL per line"
+    },
+    {
+      "type": "text",
+      "key": "hermes_provider",
+      "label": "Hermes provider",
+      "default": "",
+      "placeholder": "Passed as hermes --provider"
+    },
+    {
+      "type": "text",
+      "key": "hermes_skills",
+      "label": "Hermes skills",
+      "default": "",
+      "placeholder": "Passed as hermes --skills"
+    },
+    {
+      "type": "text",
+      "key": "custom_command",
+      "label": "Custom command",
+      "default": "",
+      "placeholder": "agent --job \"{job_dir}\""
+    },
+    {
+      "type": "text",
+      "key": "inbox",
+      "label": "Inbox folder",
+      "default": "",
+      "placeholder": "Blank uses the LLM Modeler inbox"
+    },
+    {
+      "type": "number",
+      "key": "wait_minutes",
+      "label": "Wait (minutes)",
+      "min": 1,
+      "max": 240,
+      "step": 1,
+      "default": 60,
+      "integer": true
+    },
+    {
+      "type": "text",
+      "key": "mcp_host",
+      "label": "Blender MCP host",
+      "default": "127.0.0.1"
+    },
+    {
+      "type": "number",
+      "key": "mcp_port",
+      "label": "Blender MCP port",
+      "min": 1,
+      "max": 65535,
+      "step": 1,
+      "default": 9876,
+      "integer": true
+    }
+  ],
+  "pins": [],
+  "transport": {
+    "kind": "local-worker",
+    "worker": "llm-modeler-mesh",
+    "inputs": {
+      "prompt": "{{params.prompt}}",
+      "style_notes": "{{params.style_notes}}",
+      "provider": "{{params.provider}}",
+      "model": "{{params.model}}",
+      "poly_budget": "{{params.poly_budget}}",
+      "units": "{{params.units}}",
+      "target_size": "{{params.target_size}}",
+      "pivot": "{{params.pivot}}",
+      "name": "{{params.name}}",
+      "export_format": "{{params.export_format}}",
+      "max_iterations": "{{params.max_iterations}}",
+      "blender_mode": "{{params.blender_mode}}",
+      "blender_path": "{{params.blender_path}}",
+      "extra_files": "{{params.extra_files}}",
+      "hermes_provider": "{{params.hermes_provider}}",
+      "hermes_skills": "{{params.hermes_skills}}",
+      "custom_command": "{{params.custom_command}}",
+      "inbox": "{{params.inbox}}",
+      "wait_minutes": "{{params.wait_minutes}}",
+      "mcp_host": "{{params.mcp_host}}",
+      "mcp_port": "{{params.mcp_port}}",
+      "image": "{{inputs.image}}",
+      "image_2": "{{inputs.image_2}}",
+      "image_3": "{{inputs.image_3}}",
+      "image_4": "{{inputs.image_4}}"
+    },
+    "outputs": {
+      "mesh": "glb_path"
+    }
+  }
+}

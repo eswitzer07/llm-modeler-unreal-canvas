@@ -1,0 +1,13 @@
+{
+  "id": "llm-modeler-worker",
+  "displayName": "LLM Modeler",
+  "tag": "LLMMODELER",
+  "script": "llm_modeler_worker.py",
+  "scriptSubdir": "scripts",
+  "jobs": {
+    "llm-modeler-mesh": "model",
+    "llm-modeler-status": "status"
+  },
+  "readyTimeoutSecs": 60,
+  "stallTimeoutSecs": 7200
+}
